@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ms. Brennan's Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+<!-- =====================  CONFIG  =====================
+     Edit the two values below with your Supabase project URL
+     and anon public key (Project Settings > API in Supabase).
+     Leave blank to run in local-only mode.
+====================================================== -->
+<script>
+  window.SUPABASE_CONFIG = {
+    url: "",       // e.g. "https://xxxxxxxx.supabase.co"
+    anonKey: ""    // your public anon key
+  };
+</script>
+
+<style>
+  :root{
+    --pink:      #f682a9;
+    --red:       #de3036;
+    --darkred:   #a20113;
+    --green:     #3f7d62;
+    --blue:      #5479bc;
+    --lightblue: #8ab2ff;
+    --yellow:    #dfb754;
+    --lime:      #cce225;
+
+    --paper:     #fbf6ea;
+    --paper-2:   #f4ede0;
+    --ink:       #2c2620;
+    --ink-soft:  #6b6156;
+    --line:      #e7dcc8;
+    --card:      #fffdf8;
+
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 9px;
+    --shadow-soft: 0 2px 0 rgba(44,38,32,0.06), 0 8px 20px -10px rgba(44,38,32,0.25);
+    --shadow-pop:  0 4px 0 rgba(44,38,32,0.08), 0 14px 30px -12px rgba(44,38,32,0.32);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body{
+    background:
+      radial-gradient(1200px 500px at 90% -10%, rgba(138,178,255,0.18), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(246,130,169,0.14), transparent 55%),
+      var(--paper);
+    color: var(--ink);
+    font-family: "Nunito", sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,h2,h3, .display{ font-family: "Fredoka", sans-serif; letter-spacing: 0.2px; }
+  button { font-family: inherit; cursor: pointer; }
+  input, textarea, select { font-family: inherit; }
+
+  .app-shell{
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 22px 20px 60px;
+  }
+
+  /* ---------- header ---------- */
+  .topbar{
+    background:
+      linear-gradient(135deg, rgba(246,130,169,0.20), rgba(223,183,84,0.20)),
+      var(--card);
+    border: 2px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 22px 28px;
+    color: var(--ink);
+    box-shadow: var(--shadow-pop);
+    display:flex;
+    align-items:center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: relative;
+    overflow: hidden;
+  }
+  .confetti{ position:absolute; inset:0; pointer-events:none; z-index:0; }
+  .confetti span{ position:absolute; border-radius:50%; opacity:0.6; }
+  .confetti span:nth-child(1){ width:14px; height:14px; background: var(--pink); top:16px; right:86px; }
+  .confetti span:nth-child(2){ width:9px;  height:9px;  background: var(--yellow); top:44px; right:54px; }
+  .confetti span:nth-child(3){ width:8px;  height:8px;  background: var(--lightblue); top:22px; right:24px; }
+  .confetti span:nth-child(4){ width:11px; height:11px; background: var(--lime); bottom:18px; right:110px; }
+  .confetti span:nth-child(5){ width:7px;  height:7px;  background: var(--green); bottom:34px; right:20px; }
+
+  .brand{ display:flex; align-items:center; gap:12px; z-index:1; }
+  .brand h1{ margin:0; font-size: 1.6rem; font-weight:700; }
+  .brand h1 span{ display:inline-block; }
+  .brand p{ margin:3px 0 0; font-size:0.82rem; color: var(--ink-soft); font-weight:700; }
+
+  .date-nav{ display:flex; align-items:center; gap:8px; z-index:1; flex-wrap: wrap; }
+  .date-nav button.arrow{
+    background: var(--pink);
+    border: none; color:white; border-radius: 999px;
+    width:36px; height:36px; font-size:1rem; font-weight:800;
+    display:flex; align-items:center; justify-content:center;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .date-nav button.arrow:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+  .date-display{
+    background: var(--paper-2);
+    border: 2px solid var(--line);
+    color: var(--blue);
+    border-radius: 999px;
+    padding: 7px 18px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    min-width: 190px;
+    text-align:center;
+    position: relative;
+    white-space: nowrap;
+  }
+  .date-display input[type=date]{
+    position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%;
+  }
+  .today-btn{
+    background: var(--yellow) !important; color: var(--ink) !important;
+    padding: 0 16px !important; width:auto !important; border-radius: 999px !important;
+    font-weight: 800; font-size: 0.82rem; height: 36px;
+  }
+
+  .view-toggle{
+    display:flex; background: var(--paper-2); border: 2px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px;
+  }
+  .view-toggle button{
+    border:none; background: transparent; color: var(--ink-soft); font-weight: 800; font-size:0.85rem;
+    padding: 7px 16px; border-radius: 999px; transition: background 0.15s ease, color 0.15s ease;
+  }
+  .view-toggle button.active{ background: var(--pink); color: white; }
+
+  .mode-banner{
+    margin-top: 14px;
+    background: var(--yellow);
+    color: var(--ink);
+    border-radius: var(--radius-md);
+    padding: 10px 16px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display:none;
+    align-items:center;
+    gap: 8px;
+    box-shadow: var(--shadow-soft);
+  }
+  .mode-banner.show{ display:flex; }
+
+  /* ---------- board header ---------- */
+  .board-header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin: 22px 4px 12px;
+    flex-wrap: wrap; gap: 10px;
+  }
+  .board-header h2{ margin:0; font-size:1.1rem; }
+  .board-header .hint{ font-size:0.78rem; color:var(--ink-soft); font-weight:700; margin: 2px 0 0; }
+  .gear-btn{
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--ink);
+    display:flex; align-items:center; gap:6px;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  .gear-btn:hover{ background: var(--lightblue); color:white; }
+
+  /* ---------- formatting toolbar ---------- */
+  .format-toolbar{
+    position: sticky;
+    top: 10px;
+    z-index: 5;
+    background: var(--card);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+    padding: 8px 10px;
+    display:flex;
+    align-items:center;
+    gap: 4px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .format-toolbar .fb{
+    border: none; background: transparent; border-radius: 8px;
+    min-width: 34px; height:34px; font-size: 0.95rem; font-weight:800;
+    display:flex; align-items:center; justify-content:center;
+    color: var(--ink); transition: background 0.15s ease, color 0.15s ease;
+    padding: 0 8px;
+  }
+  .format-toolbar .fb:hover{ background: var(--paper-2); }
+  .format-toolbar .fb.i{ font-style: italic; }
+  .format-toolbar .sep{ width:1px; height:22px; background: var(--line); margin: 0 4px; }
+  .format-toolbar select.fb-select{
+    border: none; background: var(--paper-2); border-radius: 8px;
+    height: 34px; padding: 0 8px; font-size:0.85rem; font-weight:800; color: var(--ink);
+  }
+  .format-toolbar.disabled .fb, .format-toolbar.disabled select{ opacity: 0.35; pointer-events:none; }
+
+  /* ---------- table shell ---------- */
+  .table-wrap{
+    background: var(--card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-soft);
+    overflow: hidden;
+  }
+  table.planner{
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  table.planner thead th{
+    text-align: left;
+    font-family: "Fredoka", sans-serif;
+    font-weight: 600;
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+    background: var(--paper-2);
+    padding: 12px 8px;
+    border-bottom: 2px solid var(--line);
+    overflow-wrap: break-word;
+  }
+  table.planner th.col-period{ width: 92px; }
+  table.planner th.weekday-col{
+    color: white;
+    cursor: pointer;
+    user-select: none;
+    transition: filter 0.15s ease;
+  }
+  table.planner th.weekday-col:hover{ filter: brightness(1.06); }
+  table.planner th.weekday-col .wd-date{
+    display:block; font-size:0.72rem; font-weight:700; margin-top:2px; color: rgba(255,255,255,0.88);
+  }
+  table.planner th.lesson-col-single{ color:white; }
+
+  table.planner tbody tr{ border-bottom: 1px solid var(--line); }
+  table.planner tbody tr:last-child{ border-bottom: none; }
+
+  td.cell-period{
+    padding: 14px 8px;
+    vertical-align: top;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .period-tag{ display:flex; flex-direction: column; gap:2px; }
+  .period-name{ font-weight: 800; font-size: 0.82rem; line-height:1.25; }
+  .period-time{ font-size: 0.68rem; font-weight: 700; color: var(--ink-soft); }
+
+  td.cell-lesson{
+    padding: 10px;
+    vertical-align: top;
+    border-left: 5px solid var(--day-color, var(--line));
+    background: var(--day-tint, transparent);
+  }
+
+  .rte-wrap{ position: relative; }
+  .rte{
+    min-height: 76px;
+    max-height: 320px;
+    overflow-y: auto;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    background: var(--paper);
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .rte.small{ min-height: 90px; font-size: 0.86rem; }
+  .rte:focus{ border-color: var(--day-color, var(--blue)); background: white; }
+  .rte:empty::before{
+    content: attr(data-placeholder);
+    color: var(--ink-soft);
+    opacity: 0.6;
+  }
+  .rte ul, .rte ol{ margin: 4px 0; padding-left: 20px; }
+  .rte a{ color: var(--blue); font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .rte p{ margin: 0 0 6px; }
+  .rte h2{ font-family:"Fredoka",sans-serif; font-size: 1.2rem; margin: 4px 0 6px; line-height:1.25; }
+  .rte h3{ font-family:"Fredoka",sans-serif; font-size: 1.0rem; margin: 4px 0 6px; line-height:1.25; }
+
+  .save-row{
+    display:flex; justify-content: flex-end; align-items:center; gap:8px;
+    margin-top: 6px; font-size: 0.72rem; font-weight: 800; color: var(--green);
+    opacity: 0; transition: opacity 0.3s ease; height: 14px;
+  }
+  .save-row.show{ opacity: 1; }
+
+  .empty-state{ text-align:center; padding: 40px 20px; color: var(--ink-soft); }
+  .empty-state .big-emoji{ font-size: 2.4rem; margin-bottom:10px; }
+
+  /* ---------- modal ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0; background: rgba(44,38,32,0.45);
+    display:none; align-items:center; justify-content:center;
+    padding: 20px; z-index: 50;
+  }
+  .modal-backdrop.show{ display:flex; }
+  .modal{
+    background: var(--paper); border-radius: var(--radius-lg);
+    max-width: 640px; width:100%; max-height: 86vh; overflow-y:auto;
+    padding: 24px; box-shadow: var(--shadow-pop);
+  }
+  .modal h2{ margin: 0 0 4px; font-size:1.2rem; }
+  .modal .sub{ font-size:0.82rem; color:var(--ink-soft); margin-bottom:18px; font-weight:700; }
+  .modal-close{
+    float:right; background: var(--paper-2); border:none; border-radius:50%;
+    width:30px; height:30px; font-weight:900; color:var(--ink-soft);
+  }
+  .period-edit-row{
+    background: var(--card); border:2px solid var(--line); border-radius: var(--radius-md);
+    padding: 12px; margin-bottom: 12px;
+  }
+  .per-row-top{ display:flex; gap:8px; margin-bottom:8px; }
+  .per-row-top input[type=text]{
+    flex:1; font-weight:800; border:2px solid var(--line); border-radius:var(--radius-sm);
+    padding:9px 12px; background:var(--paper); font-size:0.92rem;
+  }
+  .per-row-times{ display:flex; gap:8px; align-items:center; flex-wrap: wrap; }
+  .per-row-times input[type=time]{
+    border:2px solid var(--line); border-radius:var(--radius-sm); padding:8px; font-size:0.85rem; background:var(--paper);
+  }
+  .row-remove{
+    flex-shrink:0; width:30px; height:30px; border-radius:50%;
+    border:none; background: var(--paper-2); color: var(--red);
+    font-weight:900; font-size:0.9rem; display:flex; align-items:center; justify-content:center;
+    transition: background 0.15s ease, transform 0.15s ease;
+  }
+  .row-remove:hover{ background: var(--red); color:white; transform: scale(1.08); }
+
+  .primary-btn{
+    background: var(--green); color:white; border:none; border-radius: 999px;
+    padding: 11px 22px; font-weight:800; font-size:0.9rem; box-shadow: var(--shadow-soft);
+    transition: transform 0.12s ease;
+  }
+  .primary-btn:hover{ transform: translateY(-1px); }
+  .ghost-btn{
+    background: none; border:2px solid var(--line); color:var(--ink); border-radius:999px;
+    padding: 9px 18px; font-weight:800; font-size:0.85rem;
+  }
+
+  footer.credits{ text-align:center; margin-top: 34px; font-size:0.76rem; color: var(--ink-soft); font-weight:700; }
+
+  @media (max-width: 720px){
+    table.planner.daily thead{ display:none; }
+    table.planner.daily, table.planner.daily tbody, table.planner.daily tr, table.planner.daily td{ display:block; width:100%; }
+    table.planner.daily td.cell-period{ padding-top:14px; white-space: normal; }
+    table.planner.daily td.cell-lesson{ padding-bottom:16px; border-left:none; border-top: 5px solid var(--day-color, var(--line)); }
+
+    .date-nav{ width:100%; justify-content: space-between; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <div class="topbar">
+    <div class="confetti"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="brand">
+      <div>
+        <h1 id="brandTitle">Ms. Brennan's Planner</h1>
+        <p>Weekly &amp; daily lesson planning</p>
+      </div>
+    </div>
+    <div class="date-nav">
+      <div class="view-toggle">
+        <button id="weekViewBtn" class="active">Week</button>
+        <button id="dayViewBtn">Day</button>
+      </div>
+      <button class="arrow" id="prevBtn" title="Previous">‹</button>
+      <div class="date-display" id="dateDisplay">
+        <span id="dateLabel">Loading…</span>
+        <input type="date" id="datePicker" />
+      </div>
+      <button class="arrow" id="nextBtn" title="Next">›</button>
+      <button class="today-btn" id="todayBtn">Today</button>
+    </div>
+  </div>
+
+  <div class="mode-banner" id="modeBanner">
+    <span>⚠️</span>
+    <span>Running in <strong>Local Mode</strong> — lessons save to this browser only. Add your Supabase URL &amp; anon key near the top of index.html to sync online.</span>
+  </div>
+
+  <div class="board-header">
+    <div>
+      <h2 id="boardHeading">This Week</h2>
+    </div>
+    <button class="gear-btn" id="openSettings">⚙️ Edit bell schedule</button>
+  </div>
+
+  <div class="format-toolbar disabled" id="formatToolbar">
+    <select class="fb-select" id="blockFormatSelect" title="Text style">
+      <option value="" disabled selected>Aa Style</option>
+      <option value="H2">Heading</option>
+      <option value="H3">Subheading</option>
+      <option value="P">Body</option>
+    </select>
+    <span class="sep"></span>
+    <button class="fb" data-cmd="bold" title="Bold"><b>B</b></button>
+    <button class="fb i" data-cmd="italic" title="Italic">i</button>
+    <button class="fb" data-cmd="underline" title="Underline"><u>U</u></button>
+    <span class="sep"></span>
+    <button class="fb" data-cmd="insertUnorderedList" title="Bullet list">•</button>
+    <button class="fb" data-cmd="insertOrderedList" title="Numbered list">1.</button>
+    <span class="sep"></span>
+    <button class="fb" data-cmd="createLink" title="Insert link">🔗</button>
+    <button class="fb" data-cmd="unlink" title="Remove link">🔗✕</button>
+    <span class="sep"></span>
+    <button class="fb" data-cmd="removeFormat" title="Clear formatting">Tx</button>
+  </div>
+
+  <div class="table-wrap" id="tableWrap"></div>
+
+  <footer class="credits">Made for Ms. Brennan's classroom 🍎</footer>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <button class="modal-close" id="closeSettings">✕</button>
+    <h2>Bell Schedule</h2>
+    <div class="sub">Set up your class periods and times.</div>
+    <div id="periodEditList"></div>
+    <button class="ghost-btn" id="addPeriodInModal" style="width:100%; margin-top:6px;">+ Add another period</button>
+    <div style="display:flex; justify-content:flex-end; margin-top:18px;">
+      <button class="primary-btn" id="doneSettings">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  const WEEKDAY_NAMES = ['Mon','Tue','Wed','Thu','Fri'];
+  // Each weekday always gets the same color, so "Monday" reads the same every week.
+  const DAY_COLORS = ["#5479bc", "#3f7d62", "#f682a9", "#dfb754", "#8ab2ff"]; // Mon..Fri
+  const WEEKEND_FALLBACK = "#9a9086";
+
+  function uid(){
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    // Fallback UUID v4 generator for older browsers
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      const v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+  function toISO(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  function parseISO(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+  function todayStr(){ return toISO(new Date()); }
+  function fmtTime(t){
+    if(!t) return '';
+    const [h,m] = t.split(':').map(Number);
+    const ap = h>=12 ? 'PM':'AM';
+    const hh = ((h+11)%12)+1;
+    return hh + ':' + String(m).padStart(2,'0') + ' ' + ap;
+  }
+  function fmtDateLabel(dateStr){
+    return parseISO(dateStr).toLocaleDateString(undefined, { weekday:'long', month:'short', day:'numeric' });
+  }
+  function fmtShortDate(dateStr){
+    return parseISO(dateStr).toLocaleDateString(undefined, { month:'short', day:'numeric' });
+  }
+  function fmtMonthDay(dateStr){
+    return parseISO(dateStr).toLocaleDateString(undefined, { month:'numeric', day:'numeric' });
+  }
+  function escapeHtml(str){
+    if(!str) return '';
+    return str.replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+  function hexToRgba(hex, alpha){
+    let h = hex.replace('#','');
+    if (h.length === 3) h = h.split('').map(c => c+c).join('');
+    const num = parseInt(h,16);
+    const r = (num>>16)&255, g = (num>>8)&255, b = num&255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  function dayColorForDate(dateStr){
+    const dow = parseISO(dateStr).getDay(); // 0=Sun..6=Sat
+    const idx = (dow + 6) % 7; // 0=Mon..6=Sun
+    return idx <= 4 ? DAY_COLORS[idx] : WEEKEND_FALLBACK;
+  }
+  function sanitizeHtml(html){
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    tmp.querySelectorAll('script, style, iframe, object, embed').forEach(el => el.remove());
+    tmp.querySelectorAll('*').forEach(el => {
+      [...el.attributes].forEach(attr => {
+        const name = attr.name.toLowerCase();
+        const val = (attr.value || '').trim().toLowerCase();
+        if (name.startsWith('on')) el.removeAttribute(attr.name);
+        if ((name === 'href' || name === 'src') && val.startsWith('javascript:')) el.removeAttribute(attr.name);
+      });
+    });
+    tmp.querySelectorAll('a[href]').forEach(a => {
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener');
+    });
+    return tmp.innerHTML;
+  }
+  // Returns the 5 weekday (Mon-Fri) ISO date strings for the week containing anchorDateStr
+  function getWeekDates(anchorDateStr){
+    const dt = parseISO(anchorDateStr);
+    const day = dt.getDay();
+    const diffToMonday = (day === 0 ? -6 : 1 - day);
+    const monday = new Date(dt);
+    monday.setDate(dt.getDate() + diffToMonday);
+    const dates = [];
+    for (let i=0;i<5;i++){
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      dates.push(toISO(d));
+    }
+    return dates;
+  }
+
+  /* ================= DATA LAYER ================= */
+  const cfg = window.SUPABASE_CONFIG || {};
+  const USE_SUPABASE = !!(cfg.url && cfg.anonKey);
+  let sb = null;
+  if (USE_SUPABASE) sb = window.supabase.createClient(cfg.url, cfg.anonKey);
+
+  const LOCAL_PERIODS_KEY = 'tp_periods';
+  const LOCAL_LESSONS_KEY = 'tp_lessons_v2';
+
+  function localGetPeriods(){ return JSON.parse(localStorage.getItem(LOCAL_PERIODS_KEY) || '[]'); }
+  function localSetPeriods(list){ localStorage.setItem(LOCAL_PERIODS_KEY, JSON.stringify(list)); }
+  function localGetLessons(){ return JSON.parse(localStorage.getItem(LOCAL_LESSONS_KEY) || '[]'); }
+  function localSetLessons(list){ localStorage.setItem(LOCAL_LESSONS_KEY, JSON.stringify(list)); }
+
+  const Data = {
+    async getPeriods(){
+      if (USE_SUPABASE){
+        const { data, error } = await sb.from('periods').select('*').order('sort_order', { ascending:true });
+        if (error) { console.error(error); return []; }
+        return data;
+      }
+      return localGetPeriods().sort((a,b)=>a.sort_order-b.sort_order);
+    },
+    async savePeriod(period){
+      if (USE_SUPABASE){
+        const { data, error } = await sb.from('periods').upsert(period).select();
+        if (error) console.error(error);
+        return data ? data[0] : period;
+      }
+      const list = localGetPeriods();
+      const idx = list.findIndex(p=>p.id===period.id);
+      if (idx>=0) list[idx] = period; else list.push(period);
+      localSetPeriods(list);
+      return period;
+    },
+    async deletePeriod(id){
+      if (USE_SUPABASE){
+        await sb.from('lessons').delete().eq('period_id', id);
+        const { error } = await sb.from('periods').delete().eq('id', id);
+        if (error) console.error(error);
+        return;
+      }
+      localSetPeriods(localGetPeriods().filter(p=>p.id!==id));
+      localSetLessons(localGetLessons().filter(l=>l.period_id!==id));
+    },
+    async getLessonsForDates(dates){
+      if (USE_SUPABASE){
+        const { data, error } = await sb.from('lessons').select('*').in('lesson_date', dates);
+        if (error) { console.error(error); return []; }
+        return data;
+      }
+      return localGetLessons().filter(l => dates.includes(l.lesson_date));
+    },
+    async saveLesson(lesson){
+      if (USE_SUPABASE){
+        const { data, error } = await sb.from('lessons')
+          .upsert(lesson, { onConflict: 'period_id,lesson_date' })
+          .select();
+        if (error) console.error(error);
+        return data ? data[0] : lesson;
+      }
+      const list = localGetLessons();
+      const idx = list.findIndex(l=>l.period_id===lesson.period_id && l.lesson_date===lesson.lesson_date);
+      if (idx>=0) { lesson.id = list[idx].id; list[idx] = lesson; } else { lesson.id = lesson.id || uid(); list.push(lesson); }
+      localSetLessons(list);
+      return lesson;
+    }
+  };
+
+  const DEFAULT_PERIODS = [
+    { name:'Period 1', start_time:'08:00', end_time:'08:50' },
+    { name:'Period 2', start_time:'08:55', end_time:'09:45' },
+    { name:'Period 3', start_time:'09:50', end_time:'10:40' },
+    { name:'Period 4', start_time:'10:45', end_time:'11:35' },
+    { name:'Period 5', start_time:'11:40', end_time:'12:30' },
+    { name:'Period 6', start_time:'12:35', end_time:'13:25' },
+  ].map((p,i)=>({ id: uid(), sort_order: i, ...p }));
+
+  /* ================= STATE ================= */
+  const state = {
+    periods: [],
+    view: 'week',          // 'week' | 'day'  — weekly is the default
+    anchorDate: todayStr(),
+    lessons: {},            // key `${period_id}|${date}` -> lesson row
+    activeEditable: null,
+    lastRange: null,
+    lastRangeEl: null,
+    saveTimers: {}
+  };
+
+  /* ================= header controls ================= */
+  const dateLabel = document.getElementById('dateLabel');
+  const datePicker = document.getElementById('datePicker');
+  const boardHeading = document.getElementById('boardHeading');
+  const weekViewBtn = document.getElementById('weekViewBtn');
+  const dayViewBtn = document.getElementById('dayViewBtn');
+  const todayBtn = document.getElementById('todayBtn');
+
+  function refreshHeader(){
+    datePicker.value = state.anchorDate;
+    if (state.view === 'week'){
+      const dates = getWeekDates(state.anchorDate);
+      dateLabel.textContent = fmtMonthDay(dates[0]) + ' – ' + fmtMonthDay(dates[4]);
+      const isCurrentWeek = getWeekDates(todayStr())[0] === dates[0];
+      boardHeading.textContent = isCurrentWeek ? 'This Week' : 'Week of ' + fmtDateLabel(dates[0]);
+      todayBtn.textContent = 'This Week';
+    } else {
+      dateLabel.textContent = fmtDateLabel(state.anchorDate);
+      boardHeading.textContent = state.anchorDate === todayStr() ? "Today's Plan" : fmtDateLabel(state.anchorDate) + ' Plan';
+      todayBtn.textContent = 'Today';
+    }
+    weekViewBtn.classList.toggle('active', state.view === 'week');
+    dayViewBtn.classList.toggle('active', state.view === 'day');
+  }
+
+  weekViewBtn.onclick = () => switchView('week');
+  dayViewBtn.onclick = () => switchView('day');
+  async function switchView(v){
+    if (state.view === v) return;
+    state.view = v;
+    await refreshAndRender();
+  }
+
+  document.getElementById('prevBtn').onclick = () => shiftAnchor(state.view === 'week' ? -7 : -1);
+  document.getElementById('nextBtn').onclick = () => shiftAnchor(state.view === 'week' ? 7 : 1);
+  todayBtn.onclick = () => setAnchor(todayStr());
+  datePicker.onchange = (e) => setAnchor(e.target.value);
+
+  function shiftAnchor(deltaDays){
+    const dt = parseISO(state.anchorDate);
+    dt.setDate(dt.getDate() + deltaDays);
+    setAnchor(toISO(dt));
+  }
+  async function setAnchor(dateStr){
+    state.anchorDate = dateStr;
+    await refreshAndRender();
+  }
+  async function jumpToDay(dateStr){
+    state.anchorDate = dateStr;
+    state.view = 'day';
+    await refreshAndRender();
+  }
+
+  async function refreshAndRender(){
+    refreshHeader();
+    await loadLessonsForCurrentRange();
+    renderTable();
+    setActiveEditable(null);
+  }
+
+  function currentDates(){
+    return state.view === 'week' ? getWeekDates(state.anchorDate) : [state.anchorDate];
+  }
+
+  /* ================= load ================= */
+  async function loadPeriods(){
+    let periods = await Data.getPeriods();
+    if (!periods || periods.length === 0){
+      for (const p of DEFAULT_PERIODS){ await Data.savePeriod(p); }
+      periods = DEFAULT_PERIODS;
+    }
+    state.periods = periods.sort((a,b)=>a.sort_order-b.sort_order);
+  }
+  async function loadLessonsForCurrentRange(){
+    const dates = currentDates();
+    const lessons = await Data.getLessonsForDates(dates);
+    state.lessons = {};
+    lessons.forEach(l => { state.lessons[l.period_id + '|' + l.lesson_date] = l; });
+  }
+
+  /* ================= render ================= */
+  const tableWrap = document.getElementById('tableWrap');
+
+  function renderTable(){
+    if (!state.periods.length){
+      tableWrap.innerHTML = `
+        <div class="empty-state">
+          <div class="big-emoji">🗓️</div>
+          <h3>No periods yet</h3>
+          <p>Click "Edit bell schedule" above to add your first period.</p>
+        </div>`;
+      return;
+    }
+    if (state.view === 'week') renderWeekTable(); else renderDayTable();
+
+    tableWrap.querySelectorAll('.rte').forEach(el => {
+      el.addEventListener('focus', () => setActiveEditable(el));
+      el.addEventListener('input', () => queueSave(el));
+      ['mouseup','keyup'].forEach(evt => el.addEventListener(evt, () => trackSelection(el)));
+      el.addEventListener('click', (e) => {
+        const a = e.target.closest('a');
+        if (a && el.contains(a) && !e.altKey){
+          e.preventDefault();
+          window.open(a.href, '_blank', 'noopener');
+        }
+      });
+    });
+  }
+
+  function rteCellHtml(period, dateStr, placeholder){
+    const lesson = state.lessons[period.id + '|' + dateStr];
+    const content = lesson ? sanitizeHtml(lesson.content) : '';
+    return `
+      <div class="rte-wrap">
+        <div class="rte ${state.view==='week' ? 'small' : ''}" contenteditable="true" spellcheck="true"
+             data-period-id="${period.id}" data-date="${dateStr}"
+             data-placeholder="${escapeHtml(placeholder)}">${content}</div>
+        <div class="save-row" id="saverow-${period.id}-${dateStr}">✓ Saved</div>
+      </div>
+    `;
+  }
+
+  function renderDayTable(){
+    const dateStr = state.anchorDate;
+    const dColor = dayColorForDate(dateStr);
+    const tint = hexToRgba(dColor, 0.06);
+
+    const rows = state.periods.map((p, i) => `
+      <tr>
+        <td class="cell-period">
+          <div class="period-tag">
+            <div class="period-name">${escapeHtml(p.name)}</div>
+            <div class="period-time">${fmtTime(p.start_time)} – ${fmtTime(p.end_time)}</div>
+          </div>
+        </td>
+        <td class="cell-lesson" style="--day-color:${dColor}; --day-tint:${tint}">${rteCellHtml(p, dateStr, 'Click to plan this lesson — add notes, bullet points, links…')}</td>
+      </tr>
+    `).join('');
+
+    tableWrap.innerHTML = `
+      <table class="planner daily">
+        <thead>
+          <tr>
+            <th class="col-period">Period</th>
+            <th class="lesson-col-single" style="background:${dColor}">${fmtDateLabel(dateStr)}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  function renderWeekTable(){
+    const dates = getWeekDates(state.anchorDate);
+    const today = todayStr();
+
+    const headCols = dates.map((d, i) => {
+      const color = DAY_COLORS[i];
+      const isToday = d === today;
+      return `<th class="weekday-col" style="background:${color}" data-date="${d}" title="Double-click to open ${WEEKDAY_NAMES[i]} in Day view">
+        ${WEEKDAY_NAMES[i]}<span class="wd-date">${fmtMonthDay(d)}${isToday ? ' • Today' : ''}</span>
+      </th>`;
+    }).join('');
+
+    const rows = state.periods.map((p, i) => {
+      const dayCells = dates.map((d, di) => {
+        const color = DAY_COLORS[di];
+        const tint = hexToRgba(color, 0.06);
+        return `<td class="cell-lesson" style="--day-color:${color}; --day-tint:${tint}">${rteCellHtml(p, d, 'Plan…')}</td>`;
+      }).join('');
+      return `
+        <tr>
+          <td class="cell-period">
+            <div class="period-tag">
+              <div class="period-name">${escapeHtml(p.name)}</div>
+              <div class="period-time">${fmtTime(p.start_time)} – ${fmtTime(p.end_time)}</div>
+            </div>
+          </td>
+          ${dayCells}
+        </tr>
+      `;
+    }).join('');
+
+    tableWrap.innerHTML = `
+      <table class="planner weekly">
+        <thead>
+          <tr>
+            <th class="col-period">Period</th>
+            ${headCols}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+
+    tableWrap.querySelectorAll('th.weekday-col').forEach(th => {
+      th.addEventListener('dblclick', () => jumpToDay(th.getAttribute('data-date')));
+    });
+  }
+
+  /* ================= formatting toolbar ================= */
+  const formatToolbar = document.getElementById('formatToolbar');
+  const blockFormatSelect = document.getElementById('blockFormatSelect');
+
+  function setActiveEditable(el){
+    state.activeEditable = el;
+    if (el){
+      formatToolbar.classList.remove('disabled');
+    } else {
+      formatToolbar.classList.add('disabled');
+    }
+  }
+
+  function trackSelection(el){
+    const sel = window.getSelection();
+    if (sel.rangeCount > 0 && el.contains(sel.anchorNode)){
+      state.lastRange = sel.getRangeAt(0).cloneRange();
+      state.lastRangeEl = el;
+    }
+  }
+  function restoreSelectionIfNeeded(el){
+    const sel = window.getSelection();
+    const insideEl = sel.rangeCount > 0 && el.contains(sel.anchorNode);
+    if (!insideEl && state.lastRangeEl === el && state.lastRange){
+      sel.removeAllRanges();
+      sel.addRange(state.lastRange);
+    }
+  }
+
+  formatToolbar.querySelectorAll('.fb').forEach(btn => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      const el = state.activeEditable;
+      if (!el) return;
+      el.focus();
+      const cmd = btn.getAttribute('data-cmd');
+      if (cmd === 'createLink'){
+        const existing = document.queryCommandValue('createLink');
+        const url = prompt('Link URL (e.g. https://example.com):', existing && existing !== 'false' ? existing : 'https://');
+        if (!url) return;
+        if (window.getSelection().isCollapsed){
+          const text = prompt('Link text to display:', url) || url;
+          document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(text)}</a>`);
+        } else {
+          document.execCommand('createLink', false, url);
+        }
+      } else {
+        document.execCommand(cmd, false, null);
+      }
+      queueSave(el);
+    });
+  });
+
+  blockFormatSelect.addEventListener('change', (e) => {
+    const el = state.activeEditable || state.lastRangeEl;
+    const value = e.target.value;
+    e.target.value = '';
+    if (!el || !value) return;
+    restoreSelectionIfNeeded(el);
+    el.focus();
+    document.execCommand('formatBlock', false, value);
+    queueSave(el);
+  });
+
+  /* ================= autosave ================= */
+  function queueSave(el){
+    const periodId = el.getAttribute('data-period-id');
+    const dateStr = el.getAttribute('data-date');
+    const key = periodId + '|' + dateStr;
+    const saveRow = document.getElementById('saverow-' + periodId + '-' + dateStr);
+    if (saveRow) saveRow.classList.remove('show');
+    clearTimeout(state.saveTimers[key]);
+    state.saveTimers[key] = setTimeout(async () => {
+      const existing = state.lessons[key];
+      const toSave = {
+        id: (existing && existing.id) || uid(),
+        period_id: periodId,
+        lesson_date: dateStr,
+        content: sanitizeHtml(el.innerHTML)
+      };
+      const saved = await Data.saveLesson(toSave);
+      state.lessons[key] = saved;
+      if (saveRow) saveRow.classList.add('show');
+    }, 500);
+  }
+
+  /* ================= settings modal ================= */
+  const settingsModal = document.getElementById('settingsModal');
+  document.getElementById('openSettings').onclick = () => { renderPeriodEditList(); settingsModal.classList.add('show'); };
+  document.getElementById('closeSettings').onclick = () => settingsModal.classList.remove('show');
+  document.getElementById('doneSettings').onclick = async () => {
+    settingsModal.classList.remove('show');
+    await loadPeriods();
+    await refreshAndRender();
+  };
+
+  document.getElementById('addPeriodInModal').onclick = async () => {
+    const newP = {
+      id: uid(), name: 'New Period', start_time: '08:00', end_time: '08:50',
+      sort_order: state.periods.length
+    };
+    await Data.savePeriod(newP);
+    state.periods.push(newP);
+    renderPeriodEditList();
+  };
+
+  function renderPeriodEditList(){
+    const wrap = document.getElementById('periodEditList');
+    wrap.innerHTML = '';
+    state.periods.sort((a,b)=>a.sort_order-b.sort_order).forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'period-edit-row';
+      row.innerHTML = `
+        <div class="per-row-top">
+          <input type="text" value="${escapeHtml(p.name)}" data-field="name" />
+          <button class="row-remove" title="Delete period">✕</button>
+        </div>
+        <div class="per-row-times">
+          <input type="time" value="${p.start_time || ''}" data-field="start_time" />
+          <span>to</span>
+          <input type="time" value="${p.end_time || ''}" data-field="end_time" />
+        </div>
+      `;
+      row.querySelector('[data-field="name"]').oninput = (e) => { p.name = e.target.value; Data.savePeriod(p); };
+      row.querySelector('[data-field="start_time"]').oninput = (e) => { p.start_time = e.target.value; Data.savePeriod(p); };
+      row.querySelector('[data-field="end_time"]').oninput = (e) => { p.end_time = e.target.value; Data.savePeriod(p); };
+      row.querySelector('.row-remove').onclick = async () => {
+        if (!confirm(`Delete "${p.name}"? This removes all its saved lessons too.`)) return;
+        await Data.deletePeriod(p.id);
+        state.periods = state.periods.filter(x => x.id !== p.id);
+        renderPeriodEditList();
+      };
+      wrap.appendChild(row);
+    });
+  }
+
+  function paintTitle(){
+    const el = document.getElementById('brandTitle');
+    if (!el) return;
+    const colors = ["#5479bc","#3f7d62","#f682a9","#de3036","#dfb754","#a20113","#8ab2ff"];
+    let ci = 0;
+    el.innerHTML = [...el.textContent].map(ch => {
+      if (/[a-zA-Z]/.test(ch)){
+        const c = colors[ci % colors.length];
+        ci++;
+        return `<span style="color:${c}">${escapeHtml(ch)}</span>`;
+      }
+      return escapeHtml(ch);
+    }).join('');
+  }
+
+  /* ================= init ================= */
+  async function init(){
+    if (!USE_SUPABASE) document.getElementById('modeBanner').classList.add('show');
+    paintTitle();
+    await loadPeriods();
+    refreshHeader();
+    await loadLessonsForCurrentRange();
+    renderTable();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
